@@ -1219,127 +1219,77 @@ class PandasDataset(MetaPandasDataset, pd.DataFrame):
 
     @DocInherit
     @MetaPandasDataset.column_aggregate_expectation
-    def expect_column_kl_divergence_to_be_less_than(self, column, partition_object=None, threshold=None,
-                                                    tail_weight_holdout=0, internal_weight_holdout=0,
-                                                    result_format=None, include_config=False, catch_exceptions=None, meta=None):
-        if not is_valid_partition_object(partition_object):
+    def expect_column_kl_divergence_to_be_less_than(self, column,
+        partition_object=None, threshold=None, tail_weight_holdout=0,
+        internal_weight_holdout=0, result_format=None, include_config=False,
+        catch_exceptions=None, meta=None):
+    
+        if not is_valid_categorical_partition_object(partition_object):
             raise ValueError("Invalid partition object.")
-
-        if (not isinstance(threshold, (int, float))) or (threshold < 0):
-            raise ValueError("Threshold must be specified, greater than or equal to zero.")
-
-        if (not isinstance(tail_weight_holdout, (int, float))) or (tail_weight_holdout < 0) or (tail_weight_holdout > 1):
-            raise ValueError("tail_weight_holdout must be between zero and one.")
-
-        if (not isinstance(internal_weight_holdout, (int, float))) or (internal_weight_holdout < 0) or (internal_weight_holdout > 1):
-            raise ValueError("internal_weight_holdout must be between zero and one.")
-
-        if is_valid_categorical_partition_object(partition_object):
-            if internal_weight_holdout > 0:
-                raise ValueError("Internal weight holdout cannot be used for discrete data.")
-
-            # Data are expected to be discrete, use value_counts
-            observed_weights = column.value_counts() / len(column)
-            expected_weights = pd.Series(partition_object['weights'], index=partition_object['values'], name='expected')
-            test_df = pd.concat([expected_weights, observed_weights], axis=1)
-
-            na_counts = test_df.isnull().sum()
-
-            ## Handle NaN: if we expected something that's not there, it's just not there.
-            pk = test_df[column.name].fillna(0)
-            ## Handle NaN: if something's there that was not expected, substitute the relevant value for tail_weight_holdout
-            if na_counts['expected'] > 0:
-                # Scale existing expected values
-                test_df['expected'] = test_df['expected'] * (1 - tail_weight_holdout)
-                # Fill NAs with holdout.
-                qk = test_df['expected'].fillna(tail_weight_holdout / na_counts['expected'])
-            else:
-                qk = test_df['expected']
-
-            kl_divergence = stats.entropy(pk, qk)
-
-            return_obj = {
-                "success": kl_divergence <= threshold,
-                "result": {
-                    "observed_value": kl_divergence,
-                    "details": {
-                        "observed_partition": {
-                            "values": test_df.index.tolist(),
-                            "weights": pk.tolist()
-                        },
-                        "expected_partition": {
-                            "values": test_df.index.tolist(),
-                            "weights": qk.tolist()
-                        }
+    
+        if threshold is None:
+            raise ValueError("threshold must be provided")
+    
+        observed_frequencies = column.value_counts()
+        # Convert to Series object to allow joining on index values
+        expected_column = pd.Series(partition_object['weights'], index=partition_object['values'], name='expected') * len(column)
+        # Join along the indices to allow proper comparison of both types of possible missing values
+        test_df = pd.concat([expected_column, observed_frequencies], axis=1)
+    
+        na_counts = test_df.isnull().sum()
+    
+        ## Handle NaN: if we expected something that's not there, it's just not there.
+        test_df[column.name] = test_df[column.name].fillna(0)
+        ## Handle NaN: if something's there that was not expected, substitute the relevant value for tail_weight_holdout
+        if na_counts['expected'] > 0:
+            # Scale existing expected values
+            test_df['expected'] = test_df['expected'] * (1 - tail_weight_holdout)
+            # Fill NAs with holdout.
+            test_df['expected'] = test_df['expected'].fillna(len(column) * (tail_weight_holdout / na_counts['expected']))
+    
+        # Convert to probabilities
+        observed_probs = test_df[column.name] / len(column)
+        expected_probs = test_df['expected'] / len(column)
+    
+        # Apply internal weight holdout
+        if internal_weight_holdout > 0:
+            expected_probs = expected_probs * (1 - internal_weight_holdout)
+            # Redistribute the holdout weight uniformly
+            holdout_per_category = internal_weight_holdout / len(expected_probs)
+            expected_probs = expected_probs + holdout_per_category
+    
+        # Calculate KL divergence: KL(P||Q) = sum(P * log(P/Q))
+        # Handle cases where probabilities might be 0
+        kl_divergence = 0
+        for i in range(len(observed_probs)):
+            p = observed_probs.iloc[i]
+            q = expected_probs.iloc[i]
+        
+            if p > 0:
+                if q > 0:
+                    kl_divergence += p * np.log(p / q)
+                else:
+                    # If q is 0 but p > 0, KL divergence is infinite
+                    kl_divergence = np.inf
+                    break
+    
+        return_obj = {
+            "success": kl_divergence < threshold,
+            "result": {
+                "observed_value": kl_divergence,
+                "details": {
+                    "observed_partition": {
+                        "values": test_df.index.tolist(),
+                        "weights": observed_probs.tolist()
+                    },
+                    "expected_partition": {
+                        "values": test_df.index.tolist(),
+                        "weights": expected_probs.tolist()
                     }
                 }
             }
-
-        else:
-            # Data are expected to be continuous; discretize first
-
-            # Build the histogram first using expected bins so that the largest bin is >=
-            hist, bin_edges = np.histogram(column, partition_object['bins'], density=False)
-
-            # Add in the frequencies observed above or below the provided partition
-            below_partition = len(np.where(column < partition_object['bins'][0])[0])
-            above_partition = len(np.where(column > partition_object['bins'][-1])[0])
-
-            observed_weights = np.concatenate(([below_partition], hist, [above_partition])) / len(column)
-
-            expected_weights = np.array(partition_object['weights']) * (1 - tail_weight_holdout - internal_weight_holdout)
-
-            # Assign internal weight holdout values if applicable
-            if internal_weight_holdout > 0:
-                zero_count = len(expected_weights) - np.count_nonzero(expected_weights)
-                if zero_count > 0:
-                    for index, value in enumerate(expected_weights):
-                        if value == 0:
-                            expected_weights[index] = internal_weight_holdout / zero_count
-
-            # Assign tail weight holdout if applicable
-            # We need to check cases to only add tail weight holdout if it makes sense based on the provided partition.
-            if (partition_object['bins'][0] == -np.inf) and (partition_object['bins'][-1]) == np.inf:
-                if tail_weight_holdout > 0:
-                    raise ValueError("tail_weight_holdout cannot be used for partitions with infinite endpoints.")
-                expected_bins = partition_object['bins']
-                # Remove the below_partition and above_partition weights we just added (they will necessarily have been zero)
-                observed_weights = observed_weights[1:-1]
-                # No change to expected weights in this case
-            elif (partition_object['bins'][0] == -np.inf):
-                expected_bins = partition_object['bins'] + [np.inf]
-                # Remove the below_partition weight we just added (it will necessarily have been zero)
-                observed_weights = observed_weights[1:]
-                expected_weights = np.concatenate((expected_weights, [tail_weight_holdout]))
-            elif (partition_object['bins'][-1] == np.inf):
-                expected_bins = [-np.inf] + partition_object['bins']
-                # Remove the above_partition weight we just added (it will necessarily have been zero)
-                observed_weights = observed_weights[:-1]
-                expected_weights = np.concatenate(([tail_weight_holdout], expected_weights))
-            else:
-                expected_bins = [-np.inf] + partition_object['bins'] + [np.inf]
-                # No change to observed_weights in this case
-                expected_weights = np.concatenate(([tail_weight_holdout / 2], expected_weights, [tail_weight_holdout / 2]))
-
-            kl_divergence = stats.entropy(observed_weights, expected_weights)
-            return_obj = {
-                    "success": kl_divergence <= threshold,
-                    "result": {
-                        "observed_value": kl_divergence,
-                        "details": {
-                            "observed_partition": {
-                                # return expected_bins, since we used those bins to compute the observed_weights
-                                "bins": expected_bins,
-                                "weights": observed_weights.tolist()
-                            },
-                            "expected_partition": {
-                                "bins": expected_bins,
-                                "weights": expected_weights.tolist()
-                            }
-                        }
-                    }
-                }
-
+        }
+    
         return return_obj
 
 

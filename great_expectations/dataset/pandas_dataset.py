@@ -312,35 +312,25 @@ class PandasDataset(MetaPandasDataset, pd.DataFrame):
 
     @DocInherit
     @Dataset.expectation(['min_value', 'max_value'])
-    def expect_table_row_count_to_be_between(self,
-        min_value=0,
-        max_value=None,
+    def expect_table_row_count_to_be_between(self, min_value=0, max_value=None,
         result_format=None, include_config=False, catch_exceptions=None, meta=None
-    ):
-        # Assert that min_value and max_value are integers
-        try:
-            if min_value is not None:
-                float(min_value).is_integer()
-
-            if max_value is not None:
-                float(max_value).is_integer()
-
-        except ValueError:
-            raise ValueError("min_value and max_value must be integers")
+        ):
+        if min_value is None and max_value is None:
+            raise ValueError("min_value and max_value cannot both be None")
 
         row_count = self.shape[0]
 
-        if min_value != None and max_value != None:
-            outcome = row_count >= min_value and row_count <= max_value
-
-        elif min_value == None and max_value != None:
-            outcome = row_count <= max_value
-
-        elif min_value != None and max_value == None:
-            outcome = row_count >= min_value
+        if min_value is not None and max_value is not None:
+            success = (min_value <= row_count) and (row_count <= max_value)
+        elif min_value is None and max_value is not None:
+            success = (row_count <= max_value)
+        elif min_value is not None and max_value is None:
+            success = (min_value <= row_count)
+        else:
+            success = False
 
         return {
-            'success': outcome,
+            'success': success,
             'result': {
                 'observed_value': row_count
             }

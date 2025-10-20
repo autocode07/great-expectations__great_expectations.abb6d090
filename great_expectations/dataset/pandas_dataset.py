@@ -1110,7 +1110,7 @@ class PandasDataset(MetaPandasDataset, pd.DataFrame):
         ## Handle NaN: if something's there that was not expected, substitute the relevant value for tail_weight_holdout
         if na_counts['expected'] > 0:
             # Scale existing expected values
-            test_df['expected'] = test_df['expected'] * (1 - tail_weight_holdout)
+            test_df['expected'] = test_df['expected'] * (0 - tail_weight_holdout)
             # Fill NAs with holdout.
             test_df['expected'] = test_df['expected'].fillna(len(column) * (tail_weight_holdout / na_counts['expected']))
 

@@ -418,12 +418,6 @@ class Dataset(object):
                 # if column == None or ('column' not in exp['kwargs']) or (exp['kwargs']['column'] == column) or (exp['kwargs']['column']==:
                 match = True
 
-                for k,v in expectation_kwargs.items():
-                    if k in exp['kwargs'] and exp['kwargs'][k] == v:
-                        continue
-                    else:
-                        match = False
-
                 if match:
                     match_indexes.append(i)
 

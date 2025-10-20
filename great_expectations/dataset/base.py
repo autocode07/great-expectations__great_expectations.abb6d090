@@ -300,52 +300,6 @@ class Dataset(object):
 
         self._expectations_config.expectations.append(expectation_config)
 
-    def _copy_and_clean_up_expectation(self,
-        expectation,
-        discard_result_format_kwargs=True,
-        discard_include_configs_kwargs=True,
-        discard_catch_exceptions_kwargs=True,
-    ):
-        """Returns copy of `expectation` without `success_on_last_run` and other specified key-value pairs removed
-
-          Returns a copy of specified expectation will not have `success_on_last_run` key-value. The other key-value \
-          pairs will be removed by default but will remain in the copy if specified.
-
-          Args:
-              expectation (json): \
-                  The expectation to copy and clean.
-              discard_result_format_kwargs (boolean): \
-                  if True, will remove the kwarg `output_format` key-value pair from the copied expectation.
-              discard_include_configs_kwargs (boolean):
-                  if True, will remove the kwarg `include_configs` key-value pair from the copied expectation.
-              discard_catch_exceptions_kwargs (boolean):
-                  if True, will remove the kwarg `catch_exceptions` key-value pair from the copied expectation.
-
-          Returns:
-              A copy of the provided expectation with `success_on_last_run` and other specified key-value pairs removed
-        """
-        new_expectation = copy.deepcopy(expectation)
-
-        if "success_on_last_run" in new_expectation:
-            del new_expectation["success_on_last_run"]
-
-        if discard_result_format_kwargs:
-            if "result_format" in new_expectation["kwargs"]:
-                del new_expectation["kwargs"]["result_format"]
-                # discards["result_format"] += 1
-
-        if discard_include_configs_kwargs:
-            if "include_configs" in new_expectation["kwargs"]:
-                del new_expectation["kwargs"]["include_configs"]
-                # discards["include_configs"] += 1
-
-        if discard_catch_exceptions_kwargs:
-            if "catch_exceptions" in new_expectation["kwargs"]:
-                del new_expectation["kwargs"]["catch_exceptions"]
-                # discards["catch_exceptions"] += 1
-
-        return new_expectation
-
     def _copy_and_clean_up_expectations_from_indexes(
         self,
         match_indexes,
@@ -551,23 +505,6 @@ class Dataset(object):
             set_default_expectation_arguments
         """
         return self.default_expectation_args
-
-    def set_default_expectation_argument(self, argument, value):
-        """Set a default expectation argument for this dataset
-
-        Args:
-            argument (string): The argument to be replaced
-            value : The New argument to use for replacement
-
-        Returns:
-            None
-
-        See also:
-            get_default_expectation_arguments
-        """
-        #!!! Maybe add a validation check here?
-
-        self.default_expectation_args[argument] = value
 
     def get_expectations_config(self,
         discard_failed_expectations=True,
@@ -1138,90 +1075,6 @@ If you wish to change this behavior, please set discard_failed_expectations, dis
         """
         raise NotImplementedError
 
-    def expect_table_row_count_to_equal(self,
-        value,
-        result_format=None, include_config=False, catch_exceptions=None, meta=None
-    ):
-        """Expect the number of rows to equal a value.
-
-        expect_table_row_count_to_equal is a basic :func:`expectation <great_expectations.dataset.base.Dataset.expectation>`, \
-        not a `column_map_expectation` or `column_aggregate_expectation`.
-
-        Args:
-            value (int): \
-                The expected number of rows.
-
-        Other Parameters:
-            result_format (string or None): \
-                Which output mode to use: `BOOLEAN_ONLY`, `BASIC`, `COMPLETE`, or `SUMMARY`.
-                For more detail, see :ref:`result_format <result_format>`.
-            include_config (boolean): \
-                If True, then include the expectation config as part of the result object. \
-                For more detail, see :ref:`include_config`.
-            catch_exceptions (boolean or None): \
-                If True, then catch exceptions and include them as part of the result object. \
-                For more detail, see :ref:`catch_exceptions`.
-            meta (dict or None): \
-                A JSON-serializable dictionary (nesting allowed) that will be included in the output without modification. \
-                For more detail, see :ref:`meta`.
-
-        Returns:
-            A JSON-serializable expectation result object.
-
-            Exact fields vary depending on the values passed to :ref:`result_format <result_format>` and
-            :ref:`include_config`, :ref:`catch_exceptions`, and :ref:`meta`.
-
-        See Also:
-            expect_table_row_count_to_be_between
-        """
-        raise NotImplementedError
-
-    ##### Missing values, unique values, and types #####
-
-    def expect_column_values_to_be_unique(self,
-        column,
-        mostly=None,
-        result_format=None, include_config=False, catch_exceptions=None, meta=None
-    ):
-        """Expect each column value to be unique.
-
-        This expectation detects duplicates. All duplicated values are counted as exceptions.
-
-        For example, `[1, 2, 3, 3, 3]` will return `[3, 3, 3]` in `result.exceptions_list`, with `unexpected_percent=0.6.`
-
-        expect_column_values_to_be_unique is a :func:`column_map_expectation <great_expectations.dataset.base.Dataset.column_map_expectation>`.
-
-        Args:
-            column (str): \
-                The column name.
-
-        Keyword Args:
-            mostly (None or a float between 0 and 1): \
-                Return `"success": True` if at least mostly percent of values match the expectation. \
-                For more detail, see :ref:`mostly`.
-
-        Other Parameters:
-            result_format (str or None): \
-                Which output mode to use: `BOOLEAN_ONLY`, `BASIC`, `COMPLETE`, or `SUMMARY`.
-                For more detail, see :ref:`result_format <result_format>`.
-            include_config (boolean): \
-                If True, then include the expectation config as part of the result object. \
-                For more detail, see :ref:`include_config`.
-            catch_exceptions (boolean or None): \
-                If True, then catch exceptions and include them as part of the result object. \
-                For more detail, see :ref:`catch_exceptions`.
-            meta (dict or None): \
-                A JSON-serializable dictionary (nesting allowed) that will be included in the output without modification. \
-                For more detail, see :ref:`meta`.
-
-        Returns:
-            A JSON-serializable expectation result object.
-
-            Exact fields vary depending on the values passed to :ref:`result_format <result_format>` and
-            :ref:`include_config`, :ref:`catch_exceptions`, and :ref:`meta`.
-        """
-        raise NotImplementedError
-
     def expect_column_values_to_not_be_null(self,
         column,
         mostly=None,
@@ -1680,62 +1533,6 @@ If you wish to change this behavior, please set discard_failed_expectations, dis
         """
         raise NotImplementedError
 
-    def expect_column_values_to_be_decreasing(self,
-        column,
-        strictly=None,
-        parse_strings_as_datetimes=None,
-        mostly=None,
-        result_format=None, include_config=False, catch_exceptions=None, meta=None
-    ):
-        """Expect column values to be decreasing.
-
-        By default, this expectation only works for numeric or datetime data.
-        When `parse_strings_as_datetimes=True`, it can also parse strings to datetimes.
-
-        If `strictly=True`, then this expectation is only satisfied if each consecutive value
-        is strictly decreasing--equal values are treated as failures.
-
-        expect_column_values_to_be_decreasing is a :func:`column_map_expectation <great_expectations.dataset.base.Dataset.column_map_expectation>`.
-
-        Args:
-            column (str): \
-                The column name.
-
-        Keyword Args:
-            strictly (Boolean or None): \
-                If True, values must be strictly greater than previous values
-            parse_strings_as_datetimes (boolean or None) : \
-                If True, all non-null column values to datetimes before making comparisons
-            mostly (None or a float between 0 and 1): \
-                Return `"success": True` if at least mostly percent of values match the expectation. \
-                For more detail, see :ref:`mostly`.
-
-        Other Parameters:
-            result_format (str or None): \
-                Which output mode to use: `BOOLEAN_ONLY`, `BASIC`, `COMPLETE`, or `SUMMARY`.
-                For more detail, see :ref:`result_format <result_format>`.
-            include_config (boolean): \
-                If True, then include the expectation config as part of the result object. \
-                For more detail, see :ref:`include_config`.
-            catch_exceptions (boolean or None): \
-                If True, then catch exceptions and include them as part of the result object. \
-                For more detail, see :ref:`catch_exceptions`.
-            meta (dict or None): \
-                A JSON-serializable dictionary (nesting allowed) that will be included in the output without modification. \
-                For more detail, see :ref:`meta`.
-
-        Returns:
-            A JSON-serializable expectation result object.
-
-            Exact fields vary depending on the values passed to :ref:`result_format <result_format>` and
-            :ref:`include_config`, :ref:`catch_exceptions`, and :ref:`meta`.
-
-        See Also:
-            expect_column_values_to_be_increasing
-
-        """
-        raise NotImplementedError
-
 
     ##### String matching #####
 
@@ -1841,55 +1638,6 @@ If you wish to change this behavior, please set discard_failed_expectations, dis
         See Also:
             expect_column_value_lengths_to_be_between
         """
-
-    def expect_column_values_to_match_regex(self,
-        column,
-        regex,
-        mostly=None,
-        result_format=None, include_config=False, catch_exceptions=None, meta=None
-    ):
-        """Expect column entries to be strings that match a given regular expression. Valid matches can be found \
-        anywhere in the string, for example "[at]+" will identify the following strings as expected: "cat", "hat", \
-        "aa", "a", and "t", and the following strings as unexpected: "fish", "dog".
-
-        expect_column_values_to_match_regex is a :func:`column_map_expectation <great_expectations.dataset.base.Dataset.column_map_expectation>`.
-
-        Args:
-            column (str): \
-                The column name.
-            regex (str): \
-                The regular expression the column entries should match.
-
-        Keyword Args:
-            mostly (None or a float between 0 and 1): \
-                Return `"success": True` if at least mostly percent of values match the expectation. \
-                For more detail, see :ref:`mostly`.
-
-        Other Parameters:
-            result_format (str or None): \
-                Which output mode to use: `BOOLEAN_ONLY`, `BASIC`, `COMPLETE`, or `SUMMARY`.
-                For more detail, see :ref:`result_format <result_format>`.
-            include_config (boolean): \
-                If True, then include the expectation config as part of the result object. \
-                For more detail, see :ref:`include_config`.
-            catch_exceptions (boolean or None): \
-                If True, then catch exceptions and include them as part of the result object. \
-                For more detail, see :ref:`catch_exceptions`.
-            meta (dict or None): \
-                A JSON-serializable dictionary (nesting allowed) that will be included in the output without modification. \
-                For more detail, see :ref:`meta`.
-
-        Returns:
-            A JSON-serializable expectation result object.
-
-            Exact fields vary depending on the values passed to :ref:`result_format <result_format>` and
-            :ref:`include_config`, :ref:`catch_exceptions`, and :ref:`meta`.
-
-        See Also:
-            expect_column_values_to_not_match_regex
-            expect_column_values_to_match_regex_list
-        """
-        raise NotImplementedError
 
     def expect_column_values_to_not_match_regex(self,
         column,
@@ -2035,52 +1783,6 @@ If you wish to change this behavior, please set discard_failed_expectations, dis
 
         See Also:
             expect_column_values_to_match_regex_list
-        """
-        raise NotImplementedError
-
-    ##### Datetime and JSON parsing #####
-
-    def expect_column_values_to_match_strftime_format(self,
-        column,
-        strftime_format,
-        mostly=None,
-        result_format=None, include_config=False, catch_exceptions=None, meta=None
-    ):
-        """Expect column entries to be strings representing a date or time with a given format.
-
-        expect_column_values_to_match_strftime_format is a :func:`column_map_expectation <great_expectations.dataset.base.Dataset.column_map_expectation>`.
-
-        Args:
-            column (str): \
-                The column name.
-            strftime_format (str): \
-                A strftime format string to use for matching
-
-        Keyword Args:
-            mostly (None or a float between 0 and 1): \
-                Return `"success": True` if at least mostly percent of values match the expectation. \
-                For more detail, see :ref:`mostly`.
-
-        Other Parameters:
-            result_format (str or None): \
-                Which output mode to use: `BOOLEAN_ONLY`, `BASIC`, `COMPLETE`, or `SUMMARY`.
-                For more detail, see :ref:`result_format <result_format>`.
-            include_config (boolean): \
-                If True, then include the expectation config as part of the result object. \
-                For more detail, see :ref:`include_config`.
-            catch_exceptions (boolean or None): \
-                If True, then catch exceptions and include them as part of the result object. \
-                For more detail, see :ref:`catch_exceptions`.
-            meta (dict or None): \
-                A JSON-serializable dictionary (nesting allowed) that will be included in the output without modification. \
-                For more detail, see :ref:`meta`.
-
-        Returns:
-            A JSON-serializable expectation result object.
-
-            Exact fields vary depending on the values passed to :ref:`result_format <result_format>` and
-            :ref:`include_config`, :ref:`catch_exceptions`, and :ref:`meta`.
-
         """
         raise NotImplementedError
 

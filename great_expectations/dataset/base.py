@@ -67,24 +67,21 @@ class Dataset(object):
 
                 #Unpack display parameters; remove them from all_args if appropriate
                 if "include_config" in kwargs:
-                    include_config = kwargs["include_config"]
                     del all_args["include_config"]
                 else:
                     include_config = self.default_expectation_args["include_config"]
 
                 if "catch_exceptions" in kwargs:
-                    catch_exceptions = kwargs["catch_exceptions"]
                     del all_args["catch_exceptions"]
                 else:
                     catch_exceptions = self.default_expectation_args["catch_exceptions"]
 
                 if "result_format" in kwargs:
-                    result_format = kwargs["result_format"]
+                    pass
                 else:
                     result_format = self.default_expectation_args["result_format"]
 
                 if "meta" in kwargs:
-                    meta = kwargs["meta"]
                     del all_args["meta"]
                 else:
                     meta = None
@@ -107,8 +104,6 @@ class Dataset(object):
 
                 if meta is not None:
                     expectation_config["meta"] = meta
-
-                raised_exception = False
                 exception_traceback = None
                 exception_message = None
 
@@ -121,10 +116,6 @@ class Dataset(object):
                         raised_exception = True
                         exception_traceback = traceback.format_exc()
                         exception_message = str(err)
-
-                        return_obj = {
-                            "success": False
-                        }
 
                     else:
                         raise(err)
@@ -141,9 +132,6 @@ class Dataset(object):
                         "exception_message": exception_message,
                         "exception_traceback": exception_traceback
                     }
-
-                # Add a "success" object to the config
-                expectation_config["success_on_last_run"] = return_obj["success"]
 
                 return_obj = recursively_convert_to_json_serializable(return_obj)
                 return return_obj

@@ -329,21 +329,6 @@ class Dataset(object):
         if "success_on_last_run" in new_expectation:
             del new_expectation["success_on_last_run"]
 
-        if discard_result_format_kwargs:
-            if "result_format" in new_expectation["kwargs"]:
-                del new_expectation["kwargs"]["result_format"]
-                # discards["result_format"] += 1
-
-        if discard_include_configs_kwargs:
-            if "include_configs" in new_expectation["kwargs"]:
-                del new_expectation["kwargs"]["include_configs"]
-                # discards["include_configs"] += 1
-
-        if discard_catch_exceptions_kwargs:
-            if "catch_exceptions" in new_expectation["kwargs"]:
-                del new_expectation["kwargs"]["catch_exceptions"]
-                # discards["catch_exceptions"] += 1
-
         return new_expectation
 
     def _copy_and_clean_up_expectations_from_indexes(
